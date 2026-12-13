@@ -138,6 +138,19 @@ So the fix isn't better tools. It's three behaviours built in on purpose:
 
 And when a model tops a benchmark, read the gap between its single-run and every-run scores before you hand it real work.
 
+## Keep these things in mind
+
+If you're building an agent for your own use case:
+
+- **A clean tool log is not a done job.** Grade what the agent leaves behind (records, files, every message sent and when), not whether its calls succeeded.
+- **Write down who knows, who decides and who needs to hear.** An agent can't ask a person it doesn't know exists. That map is part of the task, not a nice-to-have.
+- **Teach it to ask specific questions.** "How's it looking?" gets small talk. Name the place, the day and the thing you need.
+- **Give it a way to wait.** People reply in minutes or hours, not milliseconds. An agent that can't pause will guess, and telling someone before the decision is made is a failure even when the answer turns out right.
+- **Run each task more than once.** Judge it on whether it passes every time, not once. Every run that might go wrong is a run someone has to check by hand.
+- **Test your evals before you blame the model.** Replay a known-good answer through your checks first. If that doesn't score full marks, the check is broken, not the agent.
+- **Log actions, not just the end state.** An agent that does something wrong and then undoes it looks fine at the end. Real messages can't be unsent.
+- **Expect real people to be harder than your test ones.** Real coworkers answer late, vaguely or not at all. Test for that before you hand over real work.
+
 ---
 
 **Sources**
