@@ -9,11 +9,11 @@ draft: true
 
 An agent can get every tool call right and still do the job wrong.
 
-That's the first line of Scale AI's new paper, Cooperation Bench (Scale AI, 2026). I spent a day going through it section by section, quizzing myself after each one. This post is what I took away, including the parts I got wrong on the first read.
+That's the first line of Scale AI's new paper, [Cooperation Bench](https://labs.scale.com/papers/cooperation-bench) (Scale AI, 2026). I spent a day going through it section by section, quizzing myself after each one. This post is what I took away, including the parts I got wrong on the first read.
 
 ## Tool use is close to solved
 
-Most agent benchmarks test one thing: can the agent find the right tools and call them correctly? On that test, agents have improved fast. On WorkBench, an office-task benchmark, the top agent of 2024 completed 43% of tasks. The top agent of 2026 completes 98% (Styles & Miller, 2026).
+Most agent benchmarks test one thing: can the agent find the right tools and call them correctly? On that test, agents have improved fast. On WorkBench, an office-task benchmark, the top agent of 2024 completed 43% of tasks. The top agent of 2026 completes 98% ([Styles & Miller, 2026](https://arxiv.org/abs/2606.13715)).
 
 My first reading was that agents got 55 points better. That's wrong. When WorkBench was corrected, the same 2024 agent scored 57% instead of 43%. Fourteen of those points came from fixing the benchmark's own mistakes. Only the 41 points from 57% to 98% are agents improving.
 
@@ -143,4 +143,4 @@ And when a model tops a benchmark, read the gap between its single-run and every
 **Sources**
 
 - Scale AI (2026). *Cooperation Bench.* Technical report, submitted 9 Dec 2026. [labs.scale.com/papers/cooperation-bench](https://labs.scale.com/papers/cooperation-bench). Public tasks: [ScaleAI/cooperation-bench on Hugging Face](https://huggingface.co/datasets/ScaleAI/cooperation-bench)
-- Styles, O. & Miller, S. (2026). *WorkBench Revisited: Workplace agents two years on.* arXiv:2606.13715. Cited in the paper for the 43% / 57% / 98% figures.
+- Styles, O. & Miller, S. (2026). *WorkBench Revisited: Workplace agents two years on.* [arXiv:2606.13715](https://arxiv.org/abs/2606.13715). Cited in the paper for the 43% / 57% / 98% figures.
