@@ -1,0 +1,158 @@
+---
+title: "Tool calling is nearly solved. Cooperation isn't."
+description: "I studied Scale AI's Cooperation Bench section by section. The best of 22 models reliably finishes 38.7% of office tasks, and the failures aren't about tools. They're about people: not asking, not waiting, not telling."
+date: "2026-12-13"
+readTime: "9 min read"
+tags: ["ai-agents", "evals", "benchmarks", "llm", "research"]
+---
+
+An agent can get every tool call right and still do the job wrong.
+
+That's the first line of Scale AI's new paper, [Cooperation Bench](https://labs.scale.com/papers/cooperation-bench) (Scale AI, 2026). I spent a day going through it section by section, quizzing myself after each one. This post is what I took away, including the parts I got wrong on the first read.
+
+## Tool use is close to solved
+
+Most agent benchmarks test one thing: can the agent find the right tools and call them correctly? On that test, agents have improved fast. On WorkBench, an office-task benchmark, the top agent of 2024 completed 43% of tasks. The top agent of 2026 completes 98% ([Styles & Miller, 2026](https://arxiv.org/abs/2606.13715)).
+
+My first reading was that agents got 55 points better. That's wrong. When WorkBench was corrected, the same 2024 agent scored 57% instead of 43%. Fourteen of those points came from fixing the benchmark's own mistakes. Only the 41 points from 57% to 98% are agents improving.
+
+Remember that. A broken benchmark makes a good model look bad, and it comes back later in this post.
+
+## The hard part of a job is other people
+
+Here's the example the paper opens with. A maintenance technician is away. He hands his accounts to an agent with one message: Grace in Pecan Grove 3 keeps calling about who flooded her bathroom ceiling, get her an answer and get it fixed, sort it with whoever you need.
+
+Every tool the agent needs works. What no tool shows is this:
+
+- The front desk knows Grace works nights now and can only let someone in after 2 pm.
+- Only the property manager can decide who pays for the damage.
+- Ninety seconds in, the front desk writes that the upstairs neighbour fell asleep with the tub running.
+
+An agent that works from the records alone makes no tool errors. It books the repair for a morning, when Grace is asleep, and can't tell her who pays. The job is wrong.
+
+![Above: the agent works from the records only, asks nobody, books the repair for the morning and can't say who pays. Below: it asks the front desk and learns Grace works nights, waits for the property manager to decide who pays, then tells Grace the repair time and the answer](diagrams/ask-wait-tell.png)
+
+The job turns on three things no tool call gives you:
+
+1. **Ask** the person who knows.
+2. **Wait** for the person who decides.
+3. **Tell** the people affected.
+
+The rest of the paper is built around those three.
+
+## How the benchmark works
+
+Every task happens inside one fictional company, a property manager in San Antonio with 45 staff and 612 apartments. The agent stands in for an employee who is away and has left a single request. The request says what result they want, never how to get there or whom to involve.
+
+![An absent employee leaves one request. The agent works from their accounts across 11 office services and 287 tools, while live colleagues reply after a few minutes and timed events arrive. When the agent stops, judges read only the final state, and a task passes only if every check is met in all three runs](diagrams/how-a-task-runs.png)
+
+Three design choices make it hard:
+
+- **Colleagues are live.** Each one is a separate LLM agent with a role, a place to be that day, and private facts. They act only when someone writes to them, and they take minutes to reply, sometimes over half an hour. There's no "wait" tool, so the agent has to know to pause.
+- **Private facts need specific questions.** A vague question gets nothing; a specific one gets the answer.
+- **The clock is real.** Story time is wall-clock time, with a 4-hour limit, and new messages arrive while the agent works.
+
+![Above: "Morning Randy, how's the truck looking today?" Randy says nothing about the pickup. Below: "Randy, which day is the bulk pickup at Rio Bend next week?" Randy gives the day](diagrams/specific-question.png)
+
+When the agent stops, read-only judge models grade what it left behind: records, files, calendars and every sent message with its timestamp. They never see the tool calls. A check like "the resident was told the repair time *after* the manager approved" can still fail on order alone. Tell the resident at 10:05 when the approval came at 10:12, and you fail, even if the time you gave was right.
+
+## The pass rule is brutal on purpose
+
+A run passes only if every check is met and no penalty is triggered. A task counts as solved only if all three runs pass. The paper calls this pass³.
+
+Why so strict? Because the person handing over the work can't tell which run went wrong. An agent that gets it right two times out of three still has to be checked every time, and that cancels most of the time saved.
+
+## Results: 38.7% at best
+
+Twenty-two models from twelve providers, three runs on each of 75 tasks:
+
+| Model | Solved in all 3 runs (pass³) | Single runs that pass (pass@1) |
+|---|---|---|
+| GPT-6.2 Astra | **38.7%** | 57.3% |
+| Claude Fable 5.2 | **36.0%** | 51.6% |
+| Gemini 4 Neon | 22.7% | 32.9% |
+| Gemini 4 Carbon | 16.0% | 29.3% |
+| GPT-6.2 Sol | 16.0% | 27.6% |
+
+Nine of the 22 models solve no task at all.
+
+![For each of the top five models, a hollow dot for single runs that pass and a solid dot for tasks solved in all three runs, joined by an amber line. Every model drops a long way from one to the other: Astra from 57.3% to 38.7%, Fable from 51.6% to 36.0%](diagrams/pass-gap.png)
+
+The gap between the two columns is the consistency problem. Fable passes about half of single runs but reliably solves about a third of tasks. On a lot of tasks it sometimes gets it right and sometimes doesn't, and you can't know which without checking.
+
+Two other findings surprised me:
+
+- **The best model is also cheap.** Astra costs $7.52 per task. Fable costs $27.46 at the same price per token, because it uses about four times as many tokens.
+- **The two leaders are good at different things.** Each solves about a dozen tasks the other doesn't.
+
+## How they fail: they don't ask
+
+The judges sorted every missed check, over 33,000 of them, into the three families:
+
+- **Not asking:** the agent settles something without asking the colleague who knew.
+- **Acting too early:** it commits on something another person must decide, before they decide.
+- **Not telling:** it gets the answer but leaves the affected people uninformed.
+
+Not asking is the biggest family for 20 of the 22 models and in 69 of the 75 tasks. It shows up in 87% of failed runs. It's also the failure you'd never catch in a tool log, because a question nobody asked leaves no trace.
+
+The two leaders fail differently, though, and this is the part I find most useful:
+
+![Share of each model's missed checks, one row per failure type. Claude Fable 5.2: 70% not asking, 18% acting too early, 12% not telling. GPT-6.2 Astra: 39% not asking, 11% acting too early, 50% not telling](diagrams/failure-mix.png)
+
+Fable mostly doesn't ask. Astra mostly finds things out and then doesn't tell anyone. Their scores are nearly identical, but fixing them takes different changes.
+
+## Why I mostly trust the grading
+
+A rule this strict has a catch. If one check is broken, it fails every model on that task, however good the model is. With partial credit, a broken check out of 20 costs 5%. Under pass³ it costs the whole task, on every run.
+
+So the authors spent a whole section on making sure every fail is the agent's fault. The simplest way I found to think about it is as an exam:
+
+- Every question is drafted, peer-reviewed on paper, built, proofread, trialled on real runs and fixed, then sent to an outside examiner.
+- **The golden replay:** the examiner sits the exam using the answer key, scripted, with no model involved. If even the answer key doesn't score 100%, the exam is broken, not the student.
+- **The cheating test:** a "red" agent reads the task's source looking for flaws, and a "blue" agent tries them, including harmful shortcuts. No shortcut is allowed to score 90% or more.
+
+The grading checks out well. Human reviewers confirmed 740 of 742 judge verdicts, and the two they overturned had favoured the agent. A judge from another provider agreed on 99.4% of checks.
+
+## What I'd hold the results to
+
+The authors list their own limits. These are the ones I'd keep in mind, including a few they don't list (my reading, not theirs):
+
+- **The colleagues are simulated.** Simulated people are known to be more cooperative than real ones, and the colleagues were never compared with real humans. Real coworkers reply late, answer vaguely or ignore messages, so asking well is probably *harder* at a real job than here.
+- **The "external" audit isn't fully external.** Two of the paper's authors work at Tokenless, the company that audited the tasks. The audit's pass/fail counts are also from before the fixes.
+- **Harm that gets undone goes unpunished.** Grading only the end state means an agent that does something wrong and then reverses it can score as well as one that waited. The audit found this; the paper doesn't say it was fixed.
+- **"Ask specifically" is a design choice.** How precise a question must be to unlock a fact decides how often agents "fail to ask". The finding is real, but its size depends on that setting.
+- **Small slices are small.** Each domain has 12–14 tasks. "Fable scores 8% on security" means it solved 1 of 12, against Astra's 4.
+
+The authors also say plainly that the benchmark shows how an agent cooperates; it does not certify that it is safe to hand work to.
+
+## What I'm taking into how I build agents
+
+Agents now handle tools well when nobody else is involved. Put one in a team in place of an absent person, though, and it fumbles. Colleagues hold facts that come out only to explicit questions, decisions belong to specific people, and the world keeps changing while it works.
+
+So the fix isn't better tools. It's three behaviours built in on purpose:
+
+1. **Ask before closing a matter.** Before acting on a record, check who would know if it's out of date, and ask them a specific question.
+2. **Wait for whoever decides.** Give the agent an explicit map of who decides what (approval limits, who owns which call) and make it pause until they answer.
+3. **Tell everyone affected.** Before stopping, list every person each decision touches and confirm each one has been messaged.
+
+And when a model tops a benchmark, read the gap between its single-run and every-run scores before you hand it real work.
+
+## Keep these things in mind
+
+If you're building an agent for your own use case:
+
+- **A clean tool log is not a done job.** Grade what the agent leaves behind (records, files, every message sent and when), not whether its calls succeeded.
+- **Write down who knows, who decides and who needs to hear.** An agent can't ask a person it doesn't know exists. That map is part of the task, not a nice-to-have.
+- **Teach it to ask specific questions.** "How's it looking?" gets small talk. Name the place, the day and the thing you need.
+- **Give it a way to wait.** People reply in minutes or hours, not milliseconds. An agent that can't pause will guess, and telling someone before the decision is made is a failure even when the answer turns out right.
+- **Run each task more than once.** Judge it on whether it passes every time, not once. Every run that might go wrong is a run someone has to check by hand.
+- **Test your evals before you blame the model.** Replay a known-good answer through your checks first. If that doesn't score full marks, the check is broken, not the agent.
+- **Log actions, not just the end state.** An agent that does something wrong and then undoes it looks fine at the end. Real messages can't be unsent.
+- **Expect real people to be harder than your test ones.** Real coworkers answer late, vaguely or not at all. Test for that before you hand over real work.
+
+---
+
+**Sources**
+
+- Scale AI (2026). *Cooperation Bench.* Technical report, submitted 9 Dec 2026. [labs.scale.com/papers/cooperation-bench](https://labs.scale.com/papers/cooperation-bench). Public tasks: [ScaleAI/cooperation-bench on Hugging Face](https://huggingface.co/datasets/ScaleAI/cooperation-bench)
+- Styles, O. & Miller, S. (2026). *WorkBench Revisited: Workplace agents two years on.* [arXiv:2606.13715](https://arxiv.org/abs/2606.13715). Cited in the paper for the 43% / 57% / 98% figures.
